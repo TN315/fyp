@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>三国杀 AI 助手</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        body {
+            background: #f0f2f5;
+            padding: 20px;
+        }
+        .chat-container {
+            max-width: 650px;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            height: 85vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .chat-header {
+            background: #1677ff;
+            color: #fff;
+            padding: 18px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: 500;
+        }
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .message {
+            max-width: 75%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            font-size: 15px;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+        .user-msg {
+            align-self: flex-end;
+            background: #1677ff;
+            color: #fff;
+            border-bottom-right-radius: 4px;
+        }
+        .ai-msg {
+            align-self: flex-start;
+            background: #e5e6eb;
+            color: #333;
+            border-bottom-left-radius: 4px;
+        }
+        .loading-msg {
+            align-self: flex-start;
+            color: #999;
+            font-style: italic;
+        }
+        .chat-input {
+            display: flex;
+            padding: 15px;
+            border-top: 1px solid #eee;
+            gap: 10px;
+        }
+        #question-input {
+            flex: 1;
+            padding: 12px 18px;
+            border: 1px solid #ddd;
+            border-radius: 25px;
+            outline: none;
+            font-size: 15px;
+        }
+        #send-btn {
+            padding: 0 25px;
+            background: #1677ff;
+            color: #fff;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 500;
+        }
+        #send-btn:hover {
+            background: #0d66d0;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">三国杀规则 AI 助手</div>
+        <div class="chat-messages" id="messages-box"></div>
+        <div class="chat-input">
+            <input type="text" id="question-input" placeholder="输入你的三国杀问题...">
+            <button id="send-btn">发送</button>
+        </div>
+    </div>
+
+    <script>
+        // ========== 关键：替换成Colab输出的ngrok地址 ==========
+        const API_BASE_URL = "https://crane-unsettled-chest.ngrok-free.dev";
+        const ASK_API_URL = `${API_BASE_URL}/ask`;
+        // =====================================================
+
+        const messagesBox = document.getElementById("messages-box");
+        const inputBox = document.getElementById("question-input");
+        const sendBtn = document.getElementById("send-btn");
+
+        // 添加消息到聊天框
+        function addMessage(content, isUser = false, isLoading = false) {
+            const msgDiv = document.createElement("div");
+            if (isLoading) {
+                msgDiv.className = "loading-msg";
+                msgDiv.textContent = "AI 正在思考中...";
+            } else {
+                msgDiv.className = `message ${isUser ? "user-msg" : "ai-msg"}`;
+                msgDiv.textContent = content;
+            }
+            messagesBox.appendChild(msgDiv);
+            // 自动滚动到底部
+            messagesBox.scrollTop = messagesBox.scrollHeight;
+            return msgDiv;
+        }
+
+        // 发送问题到后端
+        async function sendQuestion() {
+            const question = inputBox.value.trim();
+            if (!question) return;
+
+            // 1. 显示用户消息
+            addMessage(question, true);
+            inputBox.value = "";
+
+            // 2. 显示加载中
+            const loadingMsg = addMessage("", false, true);
+
+            try {
+                // 3. 调用 /ask 接口（你的核心接口）
+                const response = await fetch(ASK_API_URL, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({ question: question })
+                });
+
+                if (!response.ok) throw new Error(`HTTP错误：${response.status}`);
+                
+                const result = await response.json();
+                if (result.code === 200) {
+                    // 4. 显示AI回答
+                    loadingMsg.remove();
+                    addMessage(result.data.answer, false);
+                } else {
+                    throw new Error(result.msg || "接口返回错误");
+                }
+            } catch (error) {
+                // 5. 显示错误信息
+                loadingMsg.textContent = `❌ 出错了：${error.message}`;
+                loadingMsg.className = "ai-msg"; // 改成错误样式
+                console.error("请求失败：", error);
+            }
+        }
+
+        // 绑定事件
+        sendBtn.addEventListener("click", sendQuestion);
+        inputBox.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") sendQuestion();
+        });
+
+        // 欢迎语
+        addMessage("你好！我是三国杀规则AI助手，有任何三国杀规则问题都可以问我～", false);
+    </script>
+</body>
+</html>
